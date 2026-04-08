@@ -12,8 +12,8 @@ class ObjectSearchNode(Node):
 		super().__init__("object_search")
 		self.declare_parameter("serial_port", "/dev/propeller")
 		self.declare_parameter("baud_rate", 115200)
-		self.declare_parameter("search_command", "d")
-		self.declare_parameter("send_period_sec", 0.1)
+		self.declare_parameter("search_command", "0")
+		self.declare_parameter("send_period_sec", 0.5)
 		self.declare_parameter("detection_topic", "object_offset")
 		self.declare_parameter("target_topic", "obj")
 		self.declare_parameter("found_topic", "object_found")
@@ -37,8 +37,9 @@ class ObjectSearchNode(Node):
 		)
 
 		if not self.search_command:
-			self.get_logger().warn("search_command is empty. Falling back to 'd'.")
-			self.search_command = "d"
+			self.get_logger().warn("search_command is empty. Falling back to '0'.")
+			self.search_command = "0"
+		self.search_command = self.search_command[0]
 
 		if self.send_period_sec <= 0.0:
 			self.get_logger().warn("send_period_sec must be > 0. Falling back to 0.2.")
@@ -64,7 +65,12 @@ class ObjectSearchNode(Node):
 		found_qos.durability = QoSDurabilityPolicy.TRANSIENT_LOCAL
 		self.found_pub = self.create_publisher(Bool, self.found_topic, found_qos)
 
-		self.create_subscription(String, self.target_topic, self._target_cb, 10)
+		target_qos = QoSProfile(depth=1)
+		target_qos.history = QoSHistoryPolicy.KEEP_LAST
+		target_qos.reliability = QoSReliabilityPolicy.RELIABLE
+		target_qos.durability = QoSDurabilityPolicy.TRANSIENT_LOCAL
+
+		self.create_subscription(String, self.target_topic, self._target_cb, target_qos)
 		self.create_subscription(Float32, self.detection_topic, self._seen_cb, 10)
 		self.timer = self.create_timer(self.send_period_sec, self._send_search_command)
 		self._publish_found(False)
@@ -79,6 +85,12 @@ class ObjectSearchNode(Node):
 		target = msg.data.strip().lower()
 		if not target:
 			self.get_logger().warn("Received empty target command on obj; ignoring.")
+			return
+
+		if self.object_seen and target == self.current_target:
+			self.get_logger().info(
+				f"Received same target '{target}' after detection; keeping found state latched."
+			)
 			return
 
 		self.current_target = target
@@ -116,7 +128,7 @@ class ObjectSearchNode(Node):
 			return
 
 		try:
-			self.serial_conn.write(self.search_command.encode("ascii"))
+			self.serial_conn.write(f"{self.search_command}\n".encode("ascii"))
 			self.serial_conn.flush()
 		except (UnicodeEncodeError, SerialException) as exc:
 			self.get_logger().error(f"Serial write failed: {exc}")
