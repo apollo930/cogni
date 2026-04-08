@@ -5,6 +5,20 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description() -> LaunchDescription:
+    distance_node = Node(
+        package="bot",
+        executable="distance",
+        name="distance_reached",
+        output="screen",
+    )
+
+    robo_control_node = Node(
+        package="bot",
+        executable="robo_control",
+        name="robo_control",
+        output="screen",
+    )
+
     obj_det_node = Node(
         package="bot",
         executable="obj_det",
@@ -46,9 +60,11 @@ def generate_launch_description() -> LaunchDescription:
 
     return LaunchDescription(
         [
-            LogInfo(msg="Starting obj_det and obj_search. Run obj_sel separately."),
+            LogInfo(msg="Starting obj_det, obj_search, distance, and robo_control. Run obj_sel separately."),
             obj_det_node,
             obj_search_node,
+            distance_node,
+            robo_control_node,
             RegisterEventHandler(
                 OnProcessIO(
                     target_action=obj_search_node,

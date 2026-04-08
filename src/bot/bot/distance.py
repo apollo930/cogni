@@ -124,6 +124,8 @@ class DistanceReachedNode(Node):
 				value = float(match.group(0))
 			except ValueError:
 				continue
+			if value < 7:
+				continue
 			self.latest_distance_cm = value
 			self.get_logger().info(f"Distance: {self.latest_distance_cm:.2f} cm")
 

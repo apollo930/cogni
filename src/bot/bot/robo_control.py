@@ -21,8 +21,12 @@ class RoboControlNode(Node):
 
 		# Placeholder commands and delays. Replace commands as needed.
 		self.command_sequence = [
-			("J:0,0,0,0,0,0", 1),
-			("J:0,0,0,0,0,0", 2),
+            ("J:0,0,0,0,0,0", 1),
+            ("J:0,0,0,0,0,1000", 2),
+			("J:0,1400,300,-900,0,1000", 5),
+			("J:0,1400,300,-900,0,100", 3),
+			("J:0,0,0,-1500,0,100", 4),
+			("J:0,0,0,-1500,0,1000", 3),
 			("J:0,0,0,0,0,0", 2),
 		]
 
@@ -59,6 +63,7 @@ class RoboControlNode(Node):
 		except SerialException as exc:
 			self.get_logger().error(f"Serial sequence failed: {exc}")
 		finally:
+			time.sleep(5);
 			if ser is not None:
 				ser.close()
 

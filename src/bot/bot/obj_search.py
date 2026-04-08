@@ -17,6 +17,7 @@ class ObjectSearchNode(Node):
 		self.declare_parameter("detection_topic", "object_offset")
 		self.declare_parameter("target_topic", "obj")
 		self.declare_parameter("found_topic", "object_found")
+		self.declare_parameter("reached_topic", "reached")
 
 		self.serial_port = self.get_parameter("serial_port").get_parameter_value().string_value
 		self.baud_rate = int(self.get_parameter("baud_rate").get_parameter_value().integer_value)
@@ -34,6 +35,9 @@ class ObjectSearchNode(Node):
 		)
 		self.found_topic = (
 			self.get_parameter("found_topic").get_parameter_value().string_value
+		)
+		self.reached_topic = (
+			self.get_parameter("reached_topic").get_parameter_value().string_value
 		)
 
 		if not self.search_command:
@@ -72,6 +76,7 @@ class ObjectSearchNode(Node):
 
 		self.create_subscription(String, self.target_topic, self._target_cb, target_qos)
 		self.create_subscription(Float32, self.detection_topic, self._seen_cb, 10)
+		self.create_subscription(Bool, self.reached_topic, self._reached_cb, 10)
 		self.timer = self.create_timer(self.send_period_sec, self._send_search_command)
 		self._publish_found(False)
 
@@ -122,6 +127,13 @@ class ObjectSearchNode(Node):
 		self.get_logger().info(
 			f"Published found={is_found} on topic '{self.found_topic}'."
 		)
+
+	def _reached_cb(self, msg: Bool) -> None:
+		if msg.data:
+			self.get_logger().info("Received reached=True. Shutting down obj_search.")
+			self.destroy_node()
+			if rclpy.ok():
+				rclpy.shutdown()
 
 	def _send_search_command(self) -> None:
 		if not self.search_enabled or self.object_seen:
