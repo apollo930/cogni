@@ -35,6 +35,8 @@ setup(
             'obj_det = bot.obj_det:main',
             'obj_search = bot.obj_search:main',
             'obj_follow = bot.obj_follow:main',
+            'distance = bot.distance:main',
+            'robo_control = bot.robo_control:main',
         ],
     },
 )
