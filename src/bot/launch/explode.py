@@ -1,24 +1,10 @@
 from launch import LaunchDescription
-from launch.actions import ExecuteProcess, LogInfo, RegisterEventHandler, TimerAction
+from launch.actions import LogInfo, RegisterEventHandler
 from launch.event_handlers import OnProcessIO
 from launch_ros.actions import Node
 
 
 def generate_launch_description() -> LaunchDescription:
-    allowed = {"bottle", "cup", "ball"}
-    selected = ""
-    while selected not in allowed:
-        selected = input("Enter object (bottle/cup/ball): ").strip().lower()
-        if selected not in allowed:
-            print("Invalid input. Please enter one of: bottle, cup, ball")
-
-    obj_sel_node = Node(
-        package="bot",
-        executable="obj_sel",
-        name="object_selector",
-        output="screen",
-    )
-
     obj_det_node = Node(
         package="bot",
         executable="obj_det",
@@ -37,21 +23,6 @@ def generate_launch_description() -> LaunchDescription:
         package="bot",
         executable="obj_follow",
         name="object_follow",
-        output="screen",
-    )
-
-    publish_selected_object = ExecuteProcess(
-        cmd=[
-            "ros2",
-            "topic",
-            "pub",
-            "--once",
-            "--qos-durability",
-            "transient_local",
-            "/obj",
-            "std_msgs/msg/String",
-            f"{{data: '{selected}'}}",
-        ],
         output="screen",
     )
 
@@ -75,11 +46,9 @@ def generate_launch_description() -> LaunchDescription:
 
     return LaunchDescription(
         [
-            LogInfo(msg=f"Selected object '{selected}'. Starting obj_det and obj_search."),
-            obj_sel_node,
+            LogInfo(msg="Starting obj_det and obj_search. Run obj_sel separately."),
             obj_det_node,
             obj_search_node,
-            TimerAction(period=1.0, actions=[publish_selected_object]),
             RegisterEventHandler(
                 OnProcessIO(
                     target_action=obj_search_node,

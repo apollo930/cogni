@@ -12,7 +12,7 @@ class ObjectSearchNode(Node):
 		super().__init__("object_search")
 		self.declare_parameter("serial_port", "/dev/propeller")
 		self.declare_parameter("baud_rate", 115200)
-		self.declare_parameter("search_command", "0")
+		self.declare_parameter("search_command", "d")
 		self.declare_parameter("send_period_sec", 0.5)
 		self.declare_parameter("detection_topic", "object_offset")
 		self.declare_parameter("target_topic", "obj")
@@ -37,7 +37,7 @@ class ObjectSearchNode(Node):
 		)
 
 		if not self.search_command:
-			self.get_logger().warn("search_command is empty. Falling back to '0'.")
+			self.get_logger().warn("search_command is empty. Falling back to 'd'.")
 			self.search_command = "0"
 		self.search_command = self.search_command[0]
 
