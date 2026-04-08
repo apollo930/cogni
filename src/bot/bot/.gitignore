@@ -1,0 +1,6 @@
+# Python
+__pycache__/
+build/
+install/
+log/
+yolov8n.pt
