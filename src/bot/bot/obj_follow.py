@@ -20,7 +20,6 @@ class ObjectFollowNode(Node):
 		self.declare_parameter("right_command", "d")
 		self.declare_parameter("left_command", "a")
 		self.declare_parameter("forward_command", "w")
-		self.declare_parameter("stop_keyword", "reached")
 
 		self.serial_port = self.get_parameter("serial_port").get_parameter_value().string_value
 		self.baud_rate = int(self.get_parameter("baud_rate").get_parameter_value().integer_value)
@@ -35,9 +34,6 @@ class ObjectFollowNode(Node):
 		self.right_command = self.get_parameter("right_command").get_parameter_value().string_value
 		self.left_command = self.get_parameter("left_command").get_parameter_value().string_value
 		self.forward_command = self.get_parameter("forward_command").get_parameter_value().string_value
-		self.stop_keyword = (
-			self.get_parameter("stop_keyword").get_parameter_value().string_value.strip().lower()
-		)
 
 		if self.offset_tolerance <= 0.0:
 			self.get_logger().warn("offset_tolerance must be > 0. Falling back to 0.05.")
@@ -50,7 +46,6 @@ class ObjectFollowNode(Node):
 		self.right_command = (self.right_command or "d").strip() or "d"
 		self.left_command = (self.left_command or "a").strip() or "a"
 		self.forward_command = (self.forward_command or "w").strip() or "w"
-		self.stop_keyword = self.stop_keyword or "reached"
 
 		try:
 			self.serial_conn = Serial(self.serial_port, self.baud_rate, timeout=0)
@@ -62,8 +57,6 @@ class ObjectFollowNode(Node):
 
 		self.latest_offset: Optional[float] = None
 		self.control_active = False
-		self.stopped_by_reached = False
-		self.serial_text_buffer = ""
 		self.last_idle_log_time = 0.0
 		self.last_wait_handoff_log_time = 0.0
 
@@ -79,13 +72,10 @@ class ObjectFollowNode(Node):
 		self.get_logger().info(
 			f"Started object_follow. Waiting for found=True on '{self.found_topic}', then controlling from "
 			f"'{self.offset_topic}' and writing to {self.serial_port}. "
-			f"offset_tolerance={self.offset_tolerance:.3f}, stop_keyword='{self.stop_keyword}'."
+			f"offset_tolerance={self.offset_tolerance:.3f}."
 		)
 
 	def _found_cb(self, msg: Bool) -> None:
-		if self.stopped_by_reached:
-			return
-
 		if msg.data:
 			if not self.control_active:
 				self.get_logger().info("Received found=True. Taking over follow control.")
@@ -100,10 +90,6 @@ class ObjectFollowNode(Node):
 		self.latest_offset = float(msg.data)
 
 	def _control_loop(self) -> None:
-		self._poll_serial_feedback()
-		if self.stopped_by_reached:
-			return
-
 		if not self.control_active:
 			now = time.monotonic()
 			if now - self.last_wait_handoff_log_time >= 1.0:
@@ -129,31 +115,6 @@ class ObjectFollowNode(Node):
 		else:
 			self._send_serial(self.forward_command)
 
-	def _poll_serial_feedback(self) -> None:
-		try:
-			waiting = self.serial_conn.in_waiting
-			if waiting <= 0:
-				return
-			data = self.serial_conn.read(waiting)
-		except SerialException as exc:
-			self.get_logger().error(f"Serial read failed: {exc}")
-			return
-
-		if not data:
-			return
-
-		text = data.decode("utf-8", errors="ignore")
-		if not text:
-			return
-
-		self.serial_text_buffer = (self.serial_text_buffer + text.lower())[-512:]
-		if self.stop_keyword in self.serial_text_buffer:
-			self.control_active = False
-			self.stopped_by_reached = True
-			self.timer.cancel()
-			self.get_logger().info(
-				f"Received '{self.stop_keyword}' from serial. Stopping object follow."
-			)
 
 	def _send_serial(self, command: str) -> None:
 		try:
